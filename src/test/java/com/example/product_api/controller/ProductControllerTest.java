@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -198,6 +199,19 @@ class ProductControllerTest {
 				.content(body("\"\"", "null", "0", "-1")))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors.length()").value(3));
+
+		verifyNoInteractions(productService);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "1.9", "-0.5" })
+	void fractionalQuantityReturns400(String quantity) throws Exception {
+		String body = body("\"Pen\"", "null", "1.50", quantity);
+
+		mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(put("/api/products/1").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isBadRequest());
 
 		verifyNoInteractions(productService);
 	}
