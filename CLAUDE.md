@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Product REST API built step by step as a course for learning Claude Code. `readme.md` holds the lesson roadmap and the current lesson's notes. The user is working through the lessons in order, so don't build ahead of what they ask for.
 
-The code is currently the bare Spring Initializr skeleton: no controllers, entities, or repositories exist yet.
+The first feature is in place: CRUD endpoints for `Product` under `/api/products`.
 
 ## Commands
 
@@ -20,7 +20,7 @@ The code is currently the bare Spring Initializr skeleton: no controllers, entit
 
 No linter or formatter is configured.
 
-`pom.xml` sets `java.version` to 27, so building requires JDK 27 or newer, despite `readme.md` saying Java 17 or later.
+`pom.xml` sets `java.version` to 25, so building requires JDK 25 or newer, despite `readme.md` saying Java 17 or later.
 
 ## Architecture
 

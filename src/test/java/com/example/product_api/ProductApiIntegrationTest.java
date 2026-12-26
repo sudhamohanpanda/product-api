@@ -1,0 +1,91 @@
+package com.example.product_api;
+
+import java.math.BigDecimal;
+
+import com.example.product_api.entity.Product;
+import com.example.product_api.repository.ProductRepository;
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class ProductApiIntegrationTest {
+
+	private final MockMvc mockMvc;
+
+	private final ProductRepository productRepository;
+
+	@Autowired
+	ProductApiIntegrationTest(MockMvc mockMvc, ProductRepository productRepository) {
+		this.mockMvc = mockMvc;
+		this.productRepository = productRepository;
+	}
+
+	@Test
+	void productLifecycle() throws Exception {
+		String location = mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"name": "Pen", "description": "Blue", "price": 1.50, "quantity": 10}
+						"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.createdAt").isNotEmpty())
+				.andReturn().getResponse().getHeader("Location");
+
+		mockMvc.perform(get(location))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("Pen"));
+
+		mockMvc.perform(put(location).contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"name": "Pencil", "price": 2.00, "quantity": 0}
+						"""))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get(location))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("Pencil"))
+				.andExpect(jsonPath("$.description").isEmpty())
+				.andExpect(jsonPath("$.price").value(2.00))
+				.andExpect(jsonPath("$.quantity").value(0));
+
+		mockMvc.perform(delete(location)).andExpect(status().isNoContent());
+		mockMvc.perform(get(location)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void listPaginatesAndSorts() throws Exception {
+		productRepository.save(new Product("Mid", null, new BigDecimal("2.00"), 1));
+		productRepository.save(new Product("High", null, new BigDecimal("3.00"), 1));
+		productRepository.save(new Product("Low", null, new BigDecimal("1.00"), 1));
+
+		mockMvc.perform(get("/api/products?page=0&size=2&sort=price,desc"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(2))
+				.andExpect(jsonPath("$.content[0].name").value("High"))
+				.andExpect(jsonPath("$.content[1].name").value("Mid"))
+				.andExpect(jsonPath("$.page.totalElements").value(3))
+				.andExpect(jsonPath("$.page.totalPages").value(2));
+	}
+
+	@Test
+	void unknownSortFieldReturns400() throws Exception {
+		mockMvc.perform(get("/api/products?sort=nope"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Unknown sort field 'nope'"));
+	}
+
+}
