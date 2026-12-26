@@ -14,6 +14,8 @@ import jakarta.persistence.PrePersist;
 @Entity
 public class Product {
 
+	private static final int PRICE_SCALE = 2;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -24,7 +26,7 @@ public class Product {
 	@Column(length = 1000)
 	private String description;
 
-	@Column(nullable = false, precision = 19, scale = 2)
+	@Column(nullable = false, precision = 19, scale = PRICE_SCALE)
 	private BigDecimal price;
 
 	@Column(nullable = false)
@@ -40,7 +42,7 @@ public class Product {
 	public Product(String name, String description, BigDecimal price, Integer quantity) {
 		this.name = name;
 		this.description = description;
-		this.price = price;
+		setPrice(price);
 		this.quantity = quantity;
 	}
 
@@ -75,7 +77,8 @@ public class Product {
 	}
 
 	public void setPrice(BigDecimal price) {
-		this.price = price;
+		// Match the column scale, so the value is the same before and after it is stored.
+		this.price = price.setScale(PRICE_SCALE);
 	}
 
 	public Integer getQuantity() {

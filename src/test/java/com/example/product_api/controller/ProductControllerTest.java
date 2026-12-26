@@ -21,6 +21,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -154,6 +155,17 @@ class ProductControllerTest {
 		mockMvc.perform(put("/api/products/99").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
 				.andExpect(status().isNotFound());
 		mockMvc.perform(delete("/api/products/99")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void productDeletedByConcurrentRequestReturns404() throws Exception {
+		var staleRow = new ObjectOptimisticLockingFailureException("Unexpected row count", null);
+		when(productService.update(eq(1L), any())).thenThrow(staleRow);
+		doThrow(staleRow).when(productService).delete(1L);
+
+		mockMvc.perform(put("/api/products/1").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(delete("/api/products/1")).andExpect(status().isNotFound());
 	}
 
 	@ParameterizedTest(name = "[{index}] invalid {0}")

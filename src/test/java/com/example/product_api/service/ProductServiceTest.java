@@ -14,6 +14,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -81,6 +86,19 @@ class ProductServiceTest {
 
 		assertThatThrownBy(() -> productService.delete(99L)).isInstanceOf(ProductNotFoundException.class);
 		verify(productRepository, never()).delete(any());
+	}
+
+	@Test
+	void pagingBreaksTiesById() {
+		Pageable expected = PageRequest.of(1, 5, Sort.by("price").descending().and(Sort.by("id")));
+		when(productRepository.findAll(any(Pageable.class))).thenReturn(Page.empty());
+		when(productRepository.findByNameContainingIgnoreCase(any(), any())).thenReturn(Page.empty());
+
+		productService.list(PageRequest.of(1, 5, Sort.by("price").descending()));
+		productService.searchByName("pen", PageRequest.of(1, 5, Sort.by("price").descending()));
+
+		verify(productRepository).findAll(expected);
+		verify(productRepository).findByNameContainingIgnoreCase("pen", expected);
 	}
 
 	private static void assertMatchesRequest(ProductResponse response) {

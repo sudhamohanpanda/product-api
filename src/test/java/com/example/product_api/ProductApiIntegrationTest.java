@@ -4,25 +4,28 @@ import java.math.BigDecimal;
 
 import com.example.product_api.entity.Product;
 import com.example.product_api.repository.ProductRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
 class ProductApiIntegrationTest {
 
 	private final MockMvc mockMvc;
@@ -33,6 +36,12 @@ class ProductApiIntegrationTest {
 	ProductApiIntegrationTest(MockMvc mockMvc, ProductRepository productRepository) {
 		this.mockMvc = mockMvc;
 		this.productRepository = productRepository;
+	}
+
+	// Not @Transactional: each request must commit, so that later requests read from the database.
+	@AfterEach
+	void deleteProducts() {
+		productRepository.deleteAll();
 	}
 
 	@Test
@@ -81,11 +90,35 @@ class ProductApiIntegrationTest {
 				.andExpect(jsonPath("$.page.totalPages").value(2));
 	}
 
-	@Test
-	void unknownSortFieldReturns400() throws Exception {
-		mockMvc.perform(get("/api/products?sort=nope"))
+	@ParameterizedTest
+	@ValueSource(strings = { "nope", "name.empty", "createdAt.epochSecond" })
+	void unknownSortFieldReturns400(String field) throws Exception {
+		String detail = "Unknown sort field '" + field + "'";
+
+		mockMvc.perform(get("/api/products").param("sort", field))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.detail").value("Unknown sort field 'nope'"));
+				.andExpect(jsonPath("$.detail").value(detail));
+		mockMvc.perform(get("/api/products/search").param("name", "pen").param("sort", field))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value(detail));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "/api/products?", "/api/products/search?name=pen&" })
+	void pageBeyondSupportedOffsetReturns400(String url) throws Exception {
+		mockMvc.perform(get(url + "page=30000000&size=100"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value("Page number is too large"));
+	}
+
+	@Test
+	void createReturnsPriceWithTwoDecimals() throws Exception {
+		mockMvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"name": "Pen", "price": 1.5, "quantity": 10}
+						"""))
+				.andExpect(status().isCreated())
+				.andExpect(content().string(containsString("\"price\":1.50,")));
 	}
 
 	@Test
