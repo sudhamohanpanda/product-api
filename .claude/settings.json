@@ -4,7 +4,7 @@
       {
         "matcher": "Edit|Write",
         "hooks": [
-          { "type": "command", "command": "./mvnw -q compile 1>&2 || exit 2" }
+          { "type": "command", "command": "./mvnw -q test-compile 1>&2 || exit 2" }
         ]
       }
     ]
