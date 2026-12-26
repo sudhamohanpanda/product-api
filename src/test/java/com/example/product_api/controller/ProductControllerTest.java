@@ -122,6 +122,26 @@ class ProductControllerTest {
 	}
 
 	@Test
+	void searchUsesDefaultPaging() throws Exception {
+		Pageable expected = PageRequest.of(0, 20, Sort.by("id"));
+		when(productService.searchByName("pen", expected)).thenReturn(new PageImpl<>(List.of(PEN), expected, 1));
+
+		mockMvc.perform(get("/api/products/search").param("name", "pen"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].name").value("Pen"))
+				.andExpect(jsonPath("$.page.size").value(20));
+	}
+
+	@Test
+	void searchRejectsMissingOrBlankName() throws Exception {
+		mockMvc.perform(get("/api/products/search")).andExpect(status().isBadRequest());
+		mockMvc.perform(get("/api/products/search").param("name", "")).andExpect(status().isBadRequest());
+		mockMvc.perform(get("/api/products/search").param("name", "   ")).andExpect(status().isBadRequest());
+
+		verifyNoInteractions(productService);
+	}
+
+	@Test
 	void unknownIdReturns404() throws Exception {
 		when(productService.getById(99L)).thenThrow(new ProductNotFoundException(99L));
 		when(productService.update(eq(99L), any())).thenThrow(new ProductNotFoundException(99L));

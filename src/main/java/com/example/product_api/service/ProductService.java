@@ -35,6 +35,10 @@ public class ProductService {
 		return productRepository.findAll(pageable).map(ProductResponse::from);
 	}
 
+	public Page<ProductResponse> searchByName(String name, Pageable pageable) {
+		return productRepository.findByNameContainingIgnoreCase(name, pageable).map(ProductResponse::from);
+	}
+
 	@Transactional
 	public ProductResponse update(Long id, ProductRequest request) {
 		Product product = findProduct(id);

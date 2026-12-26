@@ -88,4 +88,38 @@ class ProductApiIntegrationTest {
 				.andExpect(jsonPath("$.detail").value("Unknown sort field 'nope'"));
 	}
 
+	@Test
+	void searchMatchesPartOfNameIgnoringCase() throws Exception {
+		productRepository.save(new Product("Blue Pen", null, new BigDecimal("1.00"), 1));
+		productRepository.save(new Product("PENCIL", null, new BigDecimal("2.00"), 1));
+		productRepository.save(new Product("Ruler", "Not a pen", new BigDecimal("3.00"), 1));
+
+		mockMvc.perform(get("/api/products/search?name=pen&size=1&sort=price,desc"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].name").value("PENCIL"))
+				.andExpect(jsonPath("$.page.totalElements").value(2));
+	}
+
+	@Test
+	void searchWithoutMatchesReturnsEmptyPage() throws Exception {
+		productRepository.save(new Product("Pen", null, new BigDecimal("1.00"), 1));
+
+		mockMvc.perform(get("/api/products/search?name=stapler"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty())
+				.andExpect(jsonPath("$.page.totalElements").value(0));
+	}
+
+	@Test
+	void searchTreatsWildcardsAsPlainText() throws Exception {
+		productRepository.save(new Product("100% Cotton", null, new BigDecimal("1.00"), 1));
+		productRepository.save(new Product("Pen", null, new BigDecimal("1.00"), 1));
+
+		mockMvc.perform(get("/api/products/search").param("name", "%"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].name").value("100% Cotton"));
+	}
+
 }
